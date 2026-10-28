@@ -9,15 +9,11 @@
 
     <nav class="sidebar-navigation">
         <a class="sidebar-link sidebar-link--active" href="{{ route('dashboard') }}"><span aria-hidden="true">&#8962;</span> Dashboard</a>
-        @canany(['create team', 'join team', 'edit team', 'delete team', 'manage team staff', 'manage team roster'])
-            <a class="sidebar-link" href="{{ route('dashboard') }}"><span aria-hidden="true">&#9823;</span> Teams</a>
-        @endcanany
-        @canany(['create tournament', 'schedule tournament matches'])
-            <a class="sidebar-link" href="{{ route('dashboard') }}"><span aria-hidden="true">&#9733;</span> Tournaments</a>
-        @endcanany
-        @canany(['submit team result', 'resolve dispute', 'correct published result'])
-            <a class="sidebar-link" href="{{ route('dashboard') }}"><span aria-hidden="true">&#10003;</span> Match results</a>
-        @endcanany
+        @foreach (config('dashboard.features') as $feature)
+            @can($feature['permission'])
+                <a class="sidebar-link" href="{{ route('dashboard') }}"><span aria-hidden="true">{!! $feature['icon'] !!}</span> {{ $feature['title'] }}</a>
+            @endcan
+        @endforeach
         <a class="sidebar-link" href="{{ route('profile.edit') }}"><span aria-hidden="true">&#9679;</span> Profile</a>
     </nav>
 
