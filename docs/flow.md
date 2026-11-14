@@ -34,16 +34,36 @@ styles registered through `resources/css/welcome.css`.
 ### Dashboard
 
 `GET /dashboard` is defined in `routes/web.php` and requires `auth` and `verified`
-middleware. The route returns `resources/views/dashboard.blade.php`.
+middleware. The route invokes `DashboardController`, which resolves staff or
+active-player team membership before returning `resources/views/dashboard.blade.php`.
 
 The dashboard:
 
 1. Uses the authenticated user supplied by Laravel's authentication layer.
-2. Checks the user's permissions with `canAny(...)`.
-3. Shows the Teams, Tournaments, and Match results sections only when the relevant
+2. Checks the user's permissions with `canAny(...)` and the team policy.
+3. Shows `Create team` only when the user has permission and no staff or active
+   player membership; otherwise it shows `Browse your team` when a team exists.
+4. Shows the Teams, Tournaments, and Match results sections only when the relevant
    permissions are present.
-4. Shows the empty state when no supported permission is assigned.
-5. Uses the application layout and dashboard stylesheet for the final response.
+5. Shows the empty state when no supported permission or team context is assigned.
+6. Uses the application layout and dashboard stylesheet for the final response.
+
+### Team creation
+
+The verified routes in `routes/web.php` delegate to `App\Http\Controllers\TeamController`:
+
+- `GET /teams/create` authorizes team creation and renders
+  `resources/views/teams/create.blade.php`.
+- `POST /teams` validates the trimmed, case-insensitive unique team name and
+  authorizes the same eligibility rules before creating the team and its owner
+  `team_staff` membership in one transaction.
+- Successful creation redirects to `teams.show`.
+
+### Team overview
+
+`GET /teams/{team}` uses `TeamPolicy::view` to allow team staff, active players,
+or administrators to browse the team. `TeamController@show` eager-loads staff
+and player relationships before rendering `resources/views/teams/show.blade.php`.
 
 ### Profile
 
@@ -95,6 +115,11 @@ Migrations define the executable schema. `database/database.sql` is a design
 reference, not the migration runner. Seed data enters through
 `database/seeders/DatabaseSeeder.php` and related factories under
 `database/factories/`.
+
+The executable schema includes the team, player, invitation, tournament, match,
+and result tables from `database/database.sql`. The related migrations are
+`create_team_domain_tables`, `create_competition_and_workflow_tables`, and
+`add_reference_soft_delete_columns`.
 
 Authorization combines Laravel authentication, application policies/controllers,
 and Spatie Permission roles and permissions. The intended split between global

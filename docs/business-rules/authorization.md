@@ -8,7 +8,7 @@ permissions with resource-specific team membership.
 
 | Action | Authenticated user | Team manager | Team owner | Tournament admin | System admin |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Create a team | Proposed: Yes | Yes | Yes | Yes | Yes |
+| Create a team | Yes, if eligible | Yes, if eligible | Yes, if eligible | Yes, if eligible | Yes, if eligible |
 | Edit a team | No | Proposed: Yes | Yes | No | Yes |
 | Delete a team | No | No | Proposed: Yes | No | Yes |
 | Manage team staff | No | No | Yes | No | Yes |
@@ -20,3 +20,8 @@ permissions with resource-specific team membership.
 | Correct a published result | No | No | No | Proposed: Yes | Yes |
 
 Values marked `Proposed` require explicit acceptance before implementation.
+
+For the current team-creation feature, the `create team` permission is assigned
+to the default `player` role. Eligibility additionally requires no `team_staff`
+membership and no active `team_players` membership. These membership checks are
+separate from the global permission check.

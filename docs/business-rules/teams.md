@@ -1,11 +1,21 @@
 # Team business rules
 
-Status: Draft
+Status: Accepted for the current team-creation slice; remaining team rules are Draft
 
 ## BR-TEAM-001 — Team creation
 
-An eligible authenticated user may create a team. The creator becomes an owner in
-the same successful operation.
+An eligible authenticated player with the global `create team` permission may
+create a team. The creator becomes an owner in the `team_staff` table in the same
+successful operation.
+
+A player is not eligible to create a team when either of the following is true:
+
+- The player has a membership record in `team_staff`.
+- The player's `team_players` record has `membership_status = active`.
+
+Released or transferred player memberships do not, by themselves, prevent team
+creation. Multiple-team creation, ownership transfer, and leaving a team are
+future features.
 
 ## BR-TEAM-002 — Required ownership
 
@@ -18,7 +28,8 @@ A user may hold only one active staff membership record for a given team.
 
 ## BR-TEAM-004 — Team name uniqueness
 
-Team names are unique according to the database's agreed case-sensitivity rules.
+Team names are unique after trimming and comparing case-insensitively. The
+database unique constraint remains the final protection for exact duplicates.
 
 ## BR-TEAM-005 — Staff authority
 

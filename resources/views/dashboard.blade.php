@@ -7,21 +7,27 @@
 
     <nav class="permission-menu" aria-label="Available features">
         @foreach (config('dashboard.features') as $feature)
-            @can($feature['permission'])
+            @if ($feature['permission'] === 'create team' ? ($team || $canCreateTeam) : auth()->user()->can($feature['permission']))
+                @php
+                    $isTeamCreation = $feature['permission'] === 'create team';
+                    $featureTitle = $isTeamCreation && $team ? 'Browse your team' : $feature['title'];
+                    $featureAction = $isTeamCreation && $team ? 'Browse your team' : $feature['action'];
+                    $featureUrl = $isTeamCreation && $team ? route('teams.show', $team) : ($isTeamCreation ? route('teams.create') : route('dashboard'));
+                @endphp
                 <section class="permission-group permission-group--{{ $feature['style'] }}">
                     <div class="permission-group-icon" aria-hidden="true">{!! $feature['icon'] !!}</div>
                     <div>
                         <p class="permission-group-label">{{ $feature['section'] }}</p>
-                        <h3>{{ $feature['title'] }}</h3>
+                        <h3>{{ $featureTitle }}</h3>
                         <p>{{ $feature['description'] }}</p>
                     </div>
-                    <a class="permission-group-link" href="{{ route('dashboard') }}">{{ $feature['action'] }} <span aria-hidden="true">&rarr;</span></a>
+                    <a class="permission-group-link" href="{{ $featureUrl }}">{{ $featureAction }} <span aria-hidden="true">&rarr;</span></a>
                 </section>
             @endcan
         @endforeach
     </nav>
 
-    @if (! auth()->user()->canAny(collect(config('dashboard.features'))->pluck('permission')->all()))
+    @if (! $team && ! auth()->user()->canAny(collect(config('dashboard.features'))->pluck('permission')->all()))
         <p class="empty-menu">No features are currently assigned to your account.</p>
     @endif
 </x-layouts.app>

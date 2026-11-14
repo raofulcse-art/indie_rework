@@ -33,8 +33,8 @@ user groups remain subject to product confirmation.
 The implemented application currently provides a public landing page, Breeze-style
 account authentication, email verification, password recovery, profile management,
 and an authenticated dashboard that displays feature sections according to the
-user's seeded permissions. The dashboard feature links currently return to the
-dashboard; they do not implement team, tournament, or match workflows.
+user's seeded permissions. Team creation and team overview browsing are now
+implemented; other team, tournament, and match feature links remain placeholders.
 
 ## B. Technology Stack
 
@@ -44,7 +44,7 @@ dashboard; they do not implement team, tournament, or match workflows.
 | Language | PHP 8.4.0 locally; `composer.json` requires PHP `^8.2` | Runtime version is local-environment evidence, not a deployment guarantee. |
 | Database | MySQL in the current local runtime; SQLite in-memory for PHPUnit | The active `.env` was not inspected. Runtime configuration was obtained from Artisan and test configuration. |
 | Authentication | Laravel session guard, Eloquent user provider, Laravel Breeze-style controllers and Blade views | Implemented in `config/auth.php`, `routes/auth.php`, and `app/Http/Controllers/Auth/`. |
-| Authorization | Spatie Laravel Permission 6.x; Laravel `@can`/`canAny` checks in the dashboard | `User` uses `HasRoles`; global roles and permissions are seeded. No resource policies are currently present. |
+| Authorization | Spatie Laravel Permission 6.x plus Laravel policies | `User` uses `HasRoles`; global roles and permissions are seeded. `TeamPolicy` covers initial team creation and team overview access. |
 | Templates | Laravel Blade layouts, components, and views | Implemented under `resources/views/`. |
 | CSS | Existing hand-written CSS plus existing Tailwind utility classes in some Breeze views | This is an architectural inconsistency: Tailwind is installed and configured, although the repository instructions require plain CSS for new work. |
 | JavaScript | Vite entry point with Alpine.js imported and started | This is an architectural inconsistency: the repository instructions require vanilla JavaScript for new work. |
@@ -67,11 +67,12 @@ models, migrations, Blade views, and Vite assets use Laravel's standard location
 ### Routing
 
 - `routes/web.php` defines the public home page, verified authenticated dashboard,
-  and authenticated profile routes.
+  team creation/overview routes, and authenticated profile routes.
 - `routes/auth.php` contains guest registration/login/password-reset routes and
   authenticated email-verification, password-confirmation, password-update, and
   logout routes.
-- The dashboard is currently a closure route returning a Blade view.
+- The dashboard is handled by `DashboardController`, which resolves the user's
+  current team context before returning the Blade view.
 - No API routes or domain feature route groups are present.
 
 ### Controllers, requests, and models
@@ -82,10 +83,10 @@ updates, and account deletion. `LoginRequest` handles login validation,
 authentication, and rate limiting; `ProfileUpdateRequest` handles profile update
 validation.
 
-The only application model currently present is `App\Models\User`. It supports
-factories, notifications, password hashing/casts, email verification, and Spatie
-roles. No team, player, tournament, match, roster, invitation, or result models
-are currently implemented.
+`App\Models\User` supports factories, notifications, password hashing/casts,
+email verification, Spatie roles, and team/player relationships. Team, staff,
+player, and roster models are implemented for the current team slice; tournament,
+match, invitation, and result models are not yet implemented.
 
 ### Frontend organization
 
@@ -98,10 +99,9 @@ directives.
 
 ### Database relationships
 
-The only application-level relationship currently evidenced is the User-to-role
-and User-to-permission polymorphic relationship supplied by Spatie Permission.
-The team-scoped relationships described in the draft documentation have not yet
-been created in code.
+Application relationships now include users, teams, team staff memberships,
+players, and team player memberships. Team staff roles are stored in
+`team_staff`; active player roster membership is stored in `team_players`.
 
 ## D. Development Progress
 
@@ -120,6 +120,11 @@ These items have implementation and focused feature-test evidence:
 - Spatie roles and permissions schema/configuration, with seeded `admin` and
   `player` roles.
 - Permission-filtered dashboard rendering for seeded player and admin users.
+- Team creation with `teams` and `team_staff` persistence in one transaction.
+- Team-creation eligibility checks for global permission, staff membership, and
+  active player membership.
+- Team overview browsing for authorized staff and active players, with staff and
+  roster information loaded through Eloquent relationships.
 - Vite asset configuration and current landing/auth/dashboard presentation.
 
 “Completed” here means the relevant code path is present and covered by the
@@ -129,12 +134,11 @@ existing tests; it does not mean the complete product vision is delivered.
 
 The following are partially implemented or visibly scaffolded:
 
-- Dashboard feature navigation: permission-labelled sections are rendered, but
-  their actions point back to the dashboard and have no domain workflow behind
-  them.
-- Authorization architecture: global Spatie roles/permissions are wired, but
-  resource-specific policy authorization cannot yet be implemented because the
-  resource models and policies do not exist.
+- Dashboard feature navigation: team creation and team browsing are implemented;
+  other permission-labelled sections remain placeholders.
+- Authorization architecture: global Spatie roles/permissions are combined with
+  the initial team policy for creation and overview access; broader resource
+  policies remain to be implemented.
 - Frontend architecture: custom CSS and Blade presentation exist alongside
   Tailwind and Alpine remnants. The desired plain-CSS/vanilla-JavaScript state
   has not been reached.
@@ -143,10 +147,11 @@ The following are partially implemented or visibly scaffolded:
 
 ### Pending
 
-The following are documented in the draft MVP scope but have no corresponding
-domain implementation in the current codebase:
+The following workflows are documented in the draft MVP scope but have no
+corresponding domain implementation in the current codebase:
 
-- Team creation, management, staff, rosters, and invitations.
+- Team management, ownership transfer, leaving a team, staff management, rosters,
+  and invitations.
 - Player profiles and player-to-user account linking.
 - Tournament creation, team enrollment, and match scheduling.
 - Match result submissions, automatic agreement publication, disputes, and
@@ -170,10 +175,20 @@ domain implementation in the current codebase:
 - `jobs`, `job_batches`, `failed_jobs`: Laravel queue support.
 - `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, and
   `role_has_permissions`: Spatie Permission's global role/permission storage.
+- `teams`: team identity and original creator.
+- `team_staff`: team users and their owner or manager roles.
+- `players`: player profiles optionally linked to users.
+- `team_players`: player roster memberships and statuses.
+- `player_account_link_requests`: requests to link a player profile to a user.
+- `team_invitations`: invitations to join a team.
+- `tournaments` and `tournament_teams`: tournament records and team enrollment.
+- `football_matches`: scheduled matches and published scores.
+- `match_result_submissions`: team result submissions for matches.
+- `match_result_actions`: audited match-result actions.
 
 There is a second sessions migration that avoids recreating the table when it
-already exists. No team, player, tournament, match, roster, invitation, or audit
-tables are present.
+already exists. The schema now includes the domain tables above, although most
+of their application workflows are not implemented yet.
 
 ### Constraints and relationships
 
@@ -183,8 +198,12 @@ tables are present.
   permissions, with cascading deletes for those package-owned relationships.
 - Session, cache, and queue tables include the indexes required by their Laravel
   drivers.
-- No application domain foreign keys or relationship constraints exist yet.
-- No soft-delete columns or `SoftDeletes` usage were found.
+- Team and membership tables use foreign keys, a unique team name, a unique
+  user-per-team staff membership, and an index for active player membership
+  checks.
+- Soft-delete columns are present on users, teams, players, and tournaments to
+  match the reference schema; the corresponding models do not yet use the
+  `SoftDeletes` trait.
 
 Laravel migrations under `database/migrations/` are the executable schema source
 of truth. `database/database.sql` is documented as a design reference rather than
@@ -202,17 +221,17 @@ team, tournament, and result actions. The dashboard uses those permissions to
 control visible sections. New registrations are assigned the `player` role by the
 current registration flow.
 
-No `app/Policies` directory or application policy classes are currently present.
-No custom gates were identified in the inspected application structure. Resource-
-specific authorization for teams, tournaments, matches, and results is therefore
-not implemented. The draft authorization documentation proposes team-scoped
-membership records and policies, but those records and policies do not yet exist.
+The initial `TeamPolicy` authorizes team creation and team overview access using
+global permission and team membership checks. Resource-specific authorization for
+tournaments, matches, and results is not yet implemented. No custom gates were
+identified in the inspected application structure.
 
 ## G. Known Issues and Technical Debt
 
-- Dashboard actions are placeholders: visible feature cards do not lead to
-  implemented feature workflows.
-- The domain model and schema are absent for the primary product scope.
+- Dashboard actions remain placeholders outside the team creation and team
+  browsing workflow.
+- Most domain workflows remain absent even though their initial schema tables now
+  exist.
 - Resource-specific policies, gates, and authorization-boundary tests are absent.
 - Existing Tailwind utility classes, Tailwind configuration/dependencies, and
   Alpine usage conflict with the repository's mandatory plain CSS and vanilla
@@ -248,7 +267,8 @@ Recent commits show the following progression:
 - `104bb50` — resolved a Page Expired problem.
 
 The current branch is `main`, aligned with `origin/main` at review time. The
-working tree was clean before this documentation change.
+current team implementation and schema migrations are uncommitted worktree
+changes.
 
 ## I. Important Architectural Decisions
 
@@ -272,15 +292,12 @@ There is no `docs/DECISIONS.md` file at the time of review.
 - **Current phase:** Foundation / early MVP preparation. This is based on the
   implemented authentication, permissions, dashboard shell, and draft MVP
   release plan; no formal phase marker is present in the repository.
-- **Current task:** Not established. The code and commit history do not identify
-  an active issue or explicitly selected next task.
-- **Logical next task:** Confirm the product and frontend/authorization decisions,
-  then implement the first accepted domain slice, most likely teams and players,
-  with migrations, models, policies, routes, UI, and tests.
-- **Prerequisites:** Accept the relevant draft business rules and open questions;
-  resolve the Livewire/Tailwind proposal versus the Blade/plain-CSS/vanilla-JS
-  instruction; define team/player relationships and resource authorization; and
-  establish the intended documentation status workflow.
+- **Current task:** Team creation slice implemented and verified.
+- **Logical next task:** Implement team management, including ownership transfer,
+  leaving a team, staff management, and roster workflows.
+- **Prerequisites:** Resolve the Livewire/Tailwind proposal versus the
+  Blade/plain-CSS/vanilla-JS instruction, and accept the remaining team,
+  tournament, and match business rules before implementing their workflows.
 
 The logical next task is a recommendation, not an established project commitment.
 
