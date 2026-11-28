@@ -7,9 +7,18 @@
 
     <nav class="permission-menu" aria-label="Available features">
         @foreach (config('dashboard.features') as $feature)
-            @if ($feature['permission'] === 'create team' ? ($team || $canCreateTeam) : auth()->user()->can($feature['permission']))
+            @php
+                $isTeamCreation = $feature['permission'] === 'create team';
+                $isTeamJoining = $feature['permission'] === 'join team';
+                $canShowFeature = $isTeamCreation
+                    ? ($team || $canCreateTeam)
+                    : ($isTeamJoining
+                        ? (auth()->user()->can('join team') && ! $team)
+                        : auth()->user()->can($feature['permission']));
+            @endphp
+
+            @if ($canShowFeature)
                 @php
-                    $isTeamCreation = $feature['permission'] === 'create team';
                     $featureTitle = $isTeamCreation && $team ? 'Browse your team' : $feature['title'];
                     $featureAction = $isTeamCreation && $team ? 'Browse your team' : $feature['action'];
                     $featureUrl = $isTeamCreation && $team ? route('teams.show', $team) : ($isTeamCreation ? route('teams.create') : route('dashboard'));

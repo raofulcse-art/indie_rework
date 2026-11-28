@@ -43,10 +43,12 @@ The dashboard:
 2. Checks the user's permissions with `canAny(...)` and the team policy.
 3. Shows `Create team` only when the user has permission and no staff or active
    player membership; otherwise it shows `Browse your team` when a team exists.
-4. Shows the Teams, Tournaments, and Match results sections only when the relevant
+4. Shows `Join a team` only when the user has the `join team` permission and is
+   not already a staff member or active player on a team.
+5. Shows the Teams, Tournaments, and Match results sections only when the relevant
    permissions are present.
-5. Shows the empty state when no supported permission or team context is assigned.
-6. Uses the application layout and dashboard stylesheet for the final response.
+6. Shows the empty state when no supported permission or team context is assigned.
+7. Uses the application layout and dashboard stylesheet for the final response.
 
 ### Team creation
 
